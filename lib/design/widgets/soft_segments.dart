@@ -105,6 +105,7 @@ class SoftSegments<T> extends StatelessWidget {
     return Semantics(
       inMutuallyExclusiveGroup: true,
       checked: on,
+      selected: on, // iOS doesn't read `checked` in a group
       label: segment.semanticLabel,
       excludeSemantics: true,
       onTap: select,

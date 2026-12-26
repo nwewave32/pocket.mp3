@@ -82,7 +82,9 @@ class TrackRow extends StatelessWidget {
 
     return Semantics(
       button: true,
-      selected: playing,
+      enabled: true, // or VoiceOver calls a ticked row dimmed
+      // While selecting, it would sound like a tick; the label says it's playing.
+      selected: playing && checked == null,
       checked: checked,
       label: '$title, $duration${playing ? ', now playing' : ''}',
       excludeSemantics: true,

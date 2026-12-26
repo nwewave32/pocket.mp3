@@ -244,6 +244,7 @@ class SoftShuffleSwitch extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
+          enabled: true, // or VoiceOver calls it dimmed
           toggled: value,
           label: 'Shuffle',
           excludeSemantics: true,
@@ -327,6 +328,7 @@ class SoftRepeatSelector extends StatelessWidget {
                 Semantics(
                   inMutuallyExclusiveGroup: true,
                   checked: r == value,
+                  selected: r == value, // iOS doesn't read `checked` in a group
                   label: 'Repeat ${r.label.toLowerCase()}',
                   excludeSemantics: true,
                   onTap: () => onChanged(r),
