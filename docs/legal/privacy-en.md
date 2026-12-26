@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Effective date: December 26, 2026
+Effective date: December 27, 2026
 
 pocket.mp3 ("the App") respects your privacy.
 
