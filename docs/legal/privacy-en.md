@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Effective date: December 3, 2026
+Effective date: December 26, 2026
 
 pocket.mp3 ("the App") respects your privacy.
 
@@ -26,6 +26,8 @@ sent to the developer or to anyone else.
 |---|---|
 | MP3 files | Copies of the MP3 files you choose, kept in the App's own storage so it can play them |
 | Playback settings | Shuffle (on or off) and repeat mode, saved only so they stay the same the next time you open the App |
+| Theme | Your choice of automatic, light, or dark |
+| Playlists | The names of playlists you make, and the file names and order of the tracks in them |
 
 ### About your MP3 files
 
@@ -71,7 +73,7 @@ Because nothing is kept on a server, all information exists only on your device
 and stays under your control.
 
 - Deleting a track in the App removes its MP3 file from your device.
-- **Deleting the App removes all MP3 files you added and your playback settings.**
+- **Deleting the App removes all MP3 files you added, your playback settings, your theme choice, and your playlists.**
 
 If you have turned on your device's backup (iCloud Backup, a Mac or PC backup,
 and the like), copies of your MP3 files and settings may be included in that
@@ -88,8 +90,8 @@ Because the App collects no personal information, there is no request process to
 go through — you can see, change, and delete everything yourself on your device.
 
 - **Access** — view your tracks in the App or in the Files app at any time
-- **Rectification** — change shuffle and repeat on the playback screen
-- **Erasure** — delete a track in the App or the Files app, or delete the App
+- **Rectification** — change shuffle and repeat on the playback screen, the theme on the About screen, and the name, tracks, and order of your playlists
+- **Erasure** — delete a track or playlist in the App, delete a file in the Files app, or delete the App
 - **Portability** — copy your MP3 files elsewhere from the Files app
 
 ## 8. Children's Privacy
