@@ -262,7 +262,7 @@ class SoftShuffleSwitch extends StatelessWidget {
                 duration: SoftMotion.knob,
                 curve: SoftMotion.curve,
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-                child: _Knob(width: 50, child: SoftLed(on: value)),
+                child: SoftKnob(width: 50, child: SoftLed(on: value)),
               ),
             ),
           ),
@@ -311,7 +311,7 @@ class SoftRepeatSelector extends StatelessWidget {
                     curve: SoftMotion.curve,
                     top: 4,
                     left: 4 + slot * value.index,
-                    child: _Knob(width: _knob, child: SoftLed(on: value != SoftRepeat.off)),
+                    child: SoftKnob(width: _knob, child: SoftLed(on: value != SoftRepeat.off)),
                   ),
                 ],
               ),
@@ -359,11 +359,12 @@ class SoftRepeatSelector extends StatelessWidget {
   }
 }
 
-class _Knob extends StatelessWidget {
-  const _Knob({required this.width, required this.child});
+/// The raised knob of a switch.
+class SoftKnob extends StatelessWidget {
+  const SoftKnob({super.key, required this.width, this.child});
 
   final double width;
-  final Widget child;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
@@ -385,6 +386,31 @@ class _Knob extends StatelessWidget {
   }
 }
 
+/// What the mini player shows and does.
+@immutable
+class NowBar {
+  const NowBar({
+    required this.trackId,
+    required this.title,
+    required this.duration,
+    required this.progress,
+    required this.playing,
+    required this.onOpen,
+    required this.onPlayPause,
+  });
+
+  final String trackId;
+  final String title;
+
+  /// The player's length for the track, once loaded. Shown on its row so it
+  /// matches Now Playing and the lock screen.
+  final Duration? duration;
+  final double progress;
+  final bool playing;
+  final VoidCallback onOpen;
+  final VoidCallback onPlayPause;
+}
+
 /// Floating mini player: LCD strip (tap → Now Playing) + play/pause key.
 class SoftMiniPlayer extends StatelessWidget {
   const SoftMiniPlayer({
@@ -395,6 +421,17 @@ class SoftMiniPlayer extends StatelessWidget {
     this.onOpen,
     this.onPlayPause,
   });
+
+  SoftMiniPlayer.of(NowBar now, {super.key})
+      : title = now.title,
+        progress = now.progress,
+        playing = now.playing,
+        onOpen = now.onOpen,
+        onPlayPause = now.onPlayPause;
+
+  /// The LCD strip has a fixed height: a larger title would push the progress
+  /// bar out of it.
+  static const double _maxTextScale = 1.6;
 
   final String title;
   final double progress;
@@ -428,11 +465,14 @@ class SoftMiniPlayer extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        title.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: SoftText.lcd(c, size: 15),
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: _maxTextScale,
+                        child: Text(
+                          title.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: SoftText.lcd(c, size: 15),
+                        ),
                       ),
                       const SizedBox(height: 5),
                       ClipRRect(

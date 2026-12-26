@@ -6,15 +6,37 @@ import '../typography.dart';
 /// Screen header: centered mono uppercase title with optional leading and
 /// trailing controls. Used on every Soft Keys screen.
 class SoftHeader extends StatelessWidget {
-  const SoftHeader({super.key, required this.title, this.leading, this.trailing});
+  const SoftHeader({
+    super.key,
+    required this.title,
+    this.leading,
+    this.trailing,
+    this.titleInset = 62,
+    this.cutLongTitle = false,
+  });
 
   final String title;
   final Widget? leading;
   final Widget? trailing;
 
+  /// Kept free on both sides of the title for the controls.
+  final double titleInset;
+
+  /// What happens to a title that doesn't fit, e.g. with a large text size.
+  /// By default it shrinks, so a count at its end stays readable; a name the
+  /// user chose can be any length, so it's cut off with an ellipsis instead.
+  final bool cutLongTitle;
+
   @override
   Widget build(BuildContext context) {
     final c = SoftColors.of(context);
+    final text = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: SoftText.headerLabel(c),
+      textAlign: TextAlign.center,
+    );
     return SizedBox(
       height: SoftSpace.headerHeight,
       child: Stack(
@@ -22,7 +44,10 @@ class SoftHeader extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(title, style: SoftText.headerLabel(c), textAlign: TextAlign.center),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: titleInset),
+              child: cutLongTitle ? text : FittedBox(fit: BoxFit.scaleDown, child: text),
+            ),
           ),
           if (leading != null) Align(alignment: Alignment.centerLeft, child: leading),
           if (trailing != null) Align(alignment: Alignment.centerRight, child: trailing),

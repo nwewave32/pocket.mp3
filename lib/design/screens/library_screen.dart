@@ -1,13 +1,15 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_slidable/flutter_slidable.dart';
 
+import '../../library/playlist_store.dart';
+import '../widgets/library_controls.dart';
 import '../widgets/player_controls.dart';
 import '../widgets/soft_header.dart';
 import '../widgets/soft_key.dart';
-import '../widgets/track_row.dart';
-import 'soft_scaffold.dart';
+import '../widgets/soft_segments.dart';
+import '../widgets/track_list.dart';
+import 'list_frame.dart';
+import 'playlists_view.dart';
 
 /// Minimal track model for the design layer.
 @immutable
@@ -23,208 +25,194 @@ class SoftTrack {
   final Duration? duration;
 }
 
-/// 03S · Library. Quiet flat list + floating mini player.
+/// 03S · Library. Quiet flat list above the mini player, with the playlists
+/// (F13) behind the switch under the header.
 /// Reserve [bottomInset] for the v2 ad banner (50pt) above the mini player.
-class LibraryScreen extends StatelessWidget {
+class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
     required this.tracks,
-    required this.currentIndex,
-    required this.playing,
-    required this.progress,
+    required this.now,
     required this.onTrackTap,
     required this.onDelete,
+    required this.onDeleteSelected,
+    required this.onAdd,
     required this.onImport,
     required this.onAbout,
-    required this.onOpenPlayer,
-    required this.onPlayPause,
-    this.currentDuration,
+    this.playlists = const [],
+    this.playlistCount = _noTracks,
+    this.playingPlaylistId,
+    required this.onNewPlaylist,
+    required this.onOpenPlaylist,
+    required this.onDeletePlaylist,
   });
 
   final List<SoftTrack> tracks;
-  final int? currentIndex;
 
-  /// The player's length for the current track, once loaded. Shown on its
-  /// row so it matches Now Playing and the lock screen.
-  final Duration? currentDuration;
-  final bool playing;
-  final double progress;
+  /// The mini player; null while nothing is loaded.
+  final NowBar? now;
   final ValueChanged<int> onTrackTap;
 
-  /// Asks for confirmation and deletes. The row closes again if the track
-  /// is still in the list when this completes.
-  final Future<void> Function(int index) onDelete;
+  /// Takes the track off the list at once.
+  final ValueChanged<SoftTrack> onDelete;
+
+  /// Asks, then deletes. False if the user cancels.
+  final Future<bool> Function(List<SoftTrack> tracks) onDeleteSelected;
+
+  /// Asks for a playlist and adds to it. False if the user cancels.
+  final Future<bool> Function(List<SoftTrack> tracks) onAdd;
   final VoidCallback onImport;
   final VoidCallback onAbout;
-  final VoidCallback onOpenPlayer;
-  final VoidCallback onPlayPause;
 
-  static const double _miniPlayerSpace = 76 + 30 + 16;
+  final List<Playlist> playlists;
+
+  /// How many of a playlist's tracks are in the library now.
+  final int Function(Playlist playlist) playlistCount;
+  final String? playingPlaylistId;
+  final VoidCallback onNewPlaylist;
+  final ValueChanged<Playlist> onOpenPlaylist;
+
+  /// Asks, then deletes.
+  final Future<void> Function(Playlist playlist) onDeletePlaylist;
+
+  static int _noTracks(Playlist _) => 0;
+
+  @override
+  State<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends State<LibraryScreen> with TrackSelection<LibraryScreen> {
+  bool _onPlaylists = false;
+
+  @override
+  List<SoftTrack> get selectable => widget.tracks;
 
   @override
   Widget build(BuildContext context) {
-    final current = currentIndex == null ? null : tracks[currentIndex!];
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return SoftScaffold(
-      bottom: false,
-      child: Stack(
-        children: [
-          Column(
-            children: [
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _header()),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                  child: _list(bottomPadding: current == null ? 24 : _miniPlayerSpace + bottomInset),
-                ),
-              ),
-            ],
-          ),
-          if (current != null)
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 30 + bottomInset * 0.4,
-              child: SoftMiniPlayer(
-                title: current.title,
-                progress: progress,
-                playing: playing,
-                onOpen: onOpenPlayer,
-                onPlayPause: onPlayPause,
-              ),
+    return ListFrame(
+      header: selecting ? selectionHeader('Cancel') : _header(),
+      controls: selecting ? null : _controls(),
+      now: widget.now,
+      bar: selecting
+          ? SelectionBar(
+              removeLabel: 'Delete',
+              removeIcon: CupertinoIcons.trash,
+              onRemove: onSelected(widget.onDeleteSelected),
+              addLabel: 'Add to playlist',
+              addIcon: Icons.playlist_add_rounded,
+              onAdd: onSelected(widget.onAdd),
+            )
+          : null,
+      list: _onPlaylists
+          ? PlaylistsView(
+              playlists: widget.playlists,
+              count: widget.playlistCount,
+              playingId: widget.playingPlaylistId,
+              onOpen: widget.onOpenPlaylist,
+              onDelete: widget.onDeletePlaylist,
+            )
+          : TrackList(
+              tracks: widget.tracks,
+              now: widget.now,
+              removeLabel: 'Delete',
+              onTap: widget.onTrackTap,
+              onRemove: widget.onDelete,
+              onAdd: (t) => widget.onAdd([t]),
+              selected: selected,
+              onToggle: toggle,
+              onToggleAll: toggleAll,
             ),
-        ],
-      ),
     );
   }
 
+  Widget _controls() => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SoftSegments(
+                segments: const [
+                  SoftSegment(false, 'SONGS', semanticLabel: 'Songs'),
+                  SoftSegment(true, 'PLAYLISTS', semanticLabel: 'Playlists'),
+                ],
+                value: _onPlaylists,
+                onChanged: (v) => setState(() => _onPlaylists = v),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (!_onPlaylists) SoftTextKey(label: 'Select', onPressed: startSelecting),
+        ],
+      );
+
   Widget _header() => SoftHeader(
-        title: 'LIBRARY · ${tracks.length}',
+        title: _onPlaylists
+            ? 'PLAYLISTS · ${widget.playlists.length}'
+            : 'LIBRARY · ${widget.tracks.length}',
         // About on the left, like Back and Close on the other
         // screens, so the centered title has room for the count.
         leading: SoftSocketKey(
           socketSize: 38,
           keySize: 28,
           semanticLabel: 'About',
-          onPressed: onAbout,
+          onPressed: widget.onAbout,
           child: const SoftInfoGlyph(),
         ),
         trailing: SoftSocketKey(
           socketSize: 60,
           keySize: 46,
           tone: SoftKeyTone.accent,
-          semanticLabel: 'Import MP3s',
-          onPressed: onImport,
+          semanticLabel: _onPlaylists ? 'New Playlist' : 'Import MP3s',
+          onPressed: _onPlaylists ? widget.onNewPlaylist : widget.onImport,
           child: const Icon(Icons.add_rounded, size: 24),
         ),
       );
+}
 
-  Widget _list({required double bottomPadding}) => TrackListPanel(
-        // Opening a row, or tapping another, closes the open one.
-        child: SlidableAutoCloseBehavior(
-          child: ListView.builder(
-            padding: EdgeInsets.only(bottom: bottomPadding),
-            itemCount: tracks.length,
-            itemBuilder: (context, i) {
-              final t = tracks[i];
-              final length = i == currentIndex ? currentDuration ?? t.duration : t.duration;
-              return _DeletableRow(
-                key: ValueKey(t.id),
-                onDelete: () => onDelete(i),
-                builder: (onTap) => TrackRow(
-                  title: t.title,
-                  duration: length == null ? '--:--' : formatDuration(length),
-                  playing: i == currentIndex,
-                  onTap: onTap,
-                ),
-                onTap: () => onTrackTap(i),
-              );
-            },
-          ),
-        ),
+/// Ticking several tracks to act on together (F15).
+mixin TrackSelection<T extends StatefulWidget> on State<T> {
+  /// Null when not selecting.
+  Set<String>? _selected;
+
+  /// The tracks on screen.
+  List<SoftTrack> get selectable;
+
+  bool get selecting => _selected != null;
+  Set<String>? get selected => _selected;
+
+  /// Only tracks still on screen: one may have gone away in the Files app.
+  List<SoftTrack> get selectedTracks => [
+        for (final t in selectable)
+          if (_selected?.contains(t.id) ?? false) t,
+      ];
+
+  void startSelecting() => setState(() => _selected = {});
+  void stopSelecting() => setState(() => _selected = null);
+
+  void toggle(SoftTrack t) => setState(() {
+        final s = _selected!;
+        if (!s.remove(t.id)) s.add(t.id);
+      });
+
+  void toggleAll() => setState(() {
+        final all = selectedTracks.length == selectable.length;
+        _selected = all ? {} : {for (final t in selectable) t.id};
+      });
+
+  Widget selectionHeader(String closeLabel, {VoidCallback? onClose}) => SoftHeader(
+        title: '${selectedTracks.length} SELECTED',
+        titleInset: SoftTextKey.defaultWidth + 8,
+        leading: SoftTextKey(label: closeLabel, onPressed: onClose ?? stopSelecting),
       );
-}
 
-/// F5, iOS style: a short swipe left reveals Delete and stays open; tapping
-/// it, or swiping all the way, asks for confirmation with the row still in
-/// place. Nothing looks deleted until the user confirms.
-class _DeletableRow extends StatefulWidget {
-  const _DeletableRow({
-    super.key,
-    required this.onDelete,
-    required this.onTap,
-    required this.builder,
-  });
-
-  final Future<void> Function() onDelete;
-  final VoidCallback onTap;
-
-  /// Builds the row with the tap handler to use.
-  final Widget Function(VoidCallback onTap) builder;
-
-  @override
-  State<_DeletableRow> createState() => _DeletableRowState();
-}
-
-class _DeletableRowState extends State<_DeletableRow> with SingleTickerProviderStateMixin {
-  late final _slidable = SlidableController(this);
-
-  @override
-  void dispose() {
-    _slidable.dispose();
-    super.dispose();
-  }
-
-  Future<bool> _confirm() async {
-    // Back to the revealed Delete button while the sheet asks.
-    _slidable.openEndActionPane();
-    try {
-      await widget.onDelete();
-    } catch (e, stack) {
-      // Called from a gesture, so nothing above would see it.
-      FlutterError.reportError(FlutterErrorDetails(exception: e, stack: stack, library: 'library'));
-    }
-    // A kept row closes. A deleted one closes too until the list rebuilds
-    // without it on the next frame.
-    if (mounted) _slidable.close();
-    // The list rebuilds from the model, so the pane never dismisses the row.
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Slidable(
-      // DismissiblePane needs a keyed Slidable.
-      key: widget.key,
-      controller: _slidable,
-      endActionPane: ActionPane(
-        motion: const BehindMotion(),
-        extentRatio: 0.25,
-        dismissible: DismissiblePane(
-          confirmDismiss: () {
-            HapticFeedback.mediumImpact();
-            return _confirm();
-          },
-          onDismissed: () {},
-        ),
-        children: [
-          Expanded(
-            child: Semantics(
-              button: true,
-              label: 'Delete',
-              excludeSemantics: true,
-              onTap: _confirm,
-              child: GestureDetector(onTap: _confirm, child: const TrackDeleteBackground()),
-            ),
-          ),
-        ],
-      ),
-      // VoiceOver can't swipe a row, so Delete is also one of its actions.
-      child: Semantics(
-        customSemanticsActions: {const CustomSemanticsAction(label: 'Delete'): _confirm},
-        // While open, a tap on the row closes it instead of playing.
-        child: widget.builder(() => _slidable.ratio != 0 ? _slidable.close() : widget.onTap()),
-      ),
-    );
+  /// Runs [action] on the ticked tracks; selecting ends once it went through.
+  /// Null while nothing is ticked.
+  VoidCallback? onSelected(Future<bool> Function(List<SoftTrack>) action) {
+    final tracks = selectedTracks;
+    if (tracks.isEmpty) return null;
+    return () async {
+      if (await action(tracks) && mounted) stopSelecting();
+    };
   }
 }

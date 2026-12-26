@@ -14,10 +14,12 @@ assets/
 lib/
   main.dart          ← 지금은 디자인 프리뷰 앱을 실행
   app/
-    library_controller.dart ← 곡 목록 상태: 가져오기(F1)·복귀 시 새로 읽기(F2)·삭제(F5)
+    library_controller.dart ← 곡 목록 상태: 가져오기(F1)·복귀 시 새로 읽기(F2)·삭제와 Undo(F5)
+    playlist_controller.dart ← 플레이리스트 상태(F13): 만들기·이름·순서·곡 추가와 빼기
   library/
     mp3_library.dart  ← 앱 폴더(Documents)의 mp3 읽기·복사(F3 번호 붙이기)·삭제
     mp3_sniff.dart    ← 가져올 때 실제 mp3인지 확인(ID3 태그, 또는 MPEG 프레임 두 개 연속)
+    playlist_store.dart ← 플레이리스트 저장(shared_preferences, 경로가 아니라 파일 이름으로)
     title_order.dart  ← F4 정렬: 대소문자 무시, 숫자는 크기순, 맥에서 온 한글(NFD)도 같이 정렬
   playback/
     audio_engine.dart       ← AudioEngine 인터페이스 + JustAudioEngine(just_audio, 오디오 세션 music)
@@ -32,13 +34,22 @@ lib/
     design_preview.dart ← 앱 루트: 실제 목록 + 실제 재생을 화면에 연결
     widgets/
       soft_surface.dart   ← InsetShadowPainter, SoftSurface, SoftWell, SoftPanel, LcdPanel, SoftLed
-      soft_key.dart       ← SoftKeyFace, SoftKey, SoftSocketKey, SoftPillButton
+      soft_key.dart       ← SoftKeyFace, SoftKey, SoftSocketKey, SoftTextKey, SoftPillButton
       soft_header.dart    ← SoftHeader, SoftInfoGlyph
-      track_row.dart      ← TrackRow, TrackDeleteBackground, TrackListPanel
-      player_controls.dart← SoftTransport, SoftSeekBar, SoftShuffleSwitch, SoftRepeatSelector, SoftMiniPlayer
+      track_row.dart      ← TrackRow, SwipeActionBackground, TrackListPanel
+      track_list.dart     ← TrackList: 재생/밀기/선택/순서 변경 목록
+      swipe_row.dart      ← SwipeRow: 왼쪽 삭제, 오른쪽 추가
+      library_controls.dart ← SelectionBar, AddSongsBar
+      soft_segments.dart  ← SoftSegments: 글자 토글 (SONGS / PLAYLISTS, Theme)
+      player_controls.dart← SoftTransport, SoftSeekBar, SoftShuffleSwitch, SoftRepeatSelector, SoftKnob, SoftMiniPlayer
     screens/
       empty_library_screen.dart  (02S)
       library_screen.dart        (03S)
+      list_frame.dart            ← 헤더 + 목록 패널 + 아래 바 공통 틀 (좌우 16, 간격 12)
+      playlists_view.dart        (Library의 PLAYLISTS)
+      playlist_screen.dart       (플레이리스트 하나, Edit)
+      add_songs_screen.dart      (플레이리스트에 넣을 곡 고르기)
+      playlist_picker_sheet.dart (추가할 플레이리스트 고르기, 이름 입력)
       now_playing_screen.dart    (04S / 05S)
       about_screen.dart          (08S)
 test/
@@ -46,6 +57,9 @@ test/
   library_refresh_test.dart ← F2 복귀 시 새로 읽기, 읽기 겹침, F4 첫 화면 전환
   mp3_library_test.dart     ← 가져오기·번호 붙이기·삭제
   mp3_sniff_test.dart       ← 이름만 바꾼 PDF·AAC 거부, 앞에 헤더가 붙은 mp3 허용
+  library_delete_test.dart  ← F5 숨기기·Undo·확정, 일부 실패
+  playlist_controller_test.dart ← F13 저장·순서·폴더 경로 변경·깨진 값
+  playlist_flow_test.dart   ← F13~F15 앱에서의 흐름
   title_order_test.dart     ← F4 정렬 순서
   playback_controller_test.dart ← F6·F7, 재생 중 목록 변경
   audio_engine_test.dart    ← 다음/이전 곡 계산(셔플, 반복 끄기/전체/한 곡)
@@ -64,12 +78,12 @@ flutter run            # 디자인 프리뷰 (빈 화면 → Import → Library 
 flutter test           # 화면 렌더링 테스트
 ```
 
-다크 모드는 시뮬레이터/기기 설정을 따릅니다(`ThemeMode.system`).
+다크 모드는 기본으로 시뮬레이터/기기 설정을 따르고, About의 Theme(AUTO / 해 / 달)에서 바꿀 수 있습니다(`lib/app/theme_setting.dart`).
 
 ## 디자인 원칙
 
 1. **목록은 조용하게, 재생은 특별하게** — Library는 평평한 리스트, Now Playing만 '기기'.
-2. **오렌지는 살아있는 것에만** — 재생/일시정지, Import, 진행 바, LED on. 오렌지 위 글자는 흰색이 아닌 잉크(#16181A).
+2. **오렌지는 살아있는 것에만** — 재생/일시정지, Import, 진행 바, LED on, 고른 곡의 체크와 Add to playlist. 오렌지 위 글자는 흰색이 아닌 잉크(#16181A).
 3. **도트 폰트는 LCD 안에서만** — 목록 가독성을 지키는 경계선.
 4. **누르면 반응한다** — 키는 1px 내려앉고 그림자가 안으로, 가벼운 햅틱(90ms).
 5. **사용자가 붙인 이름 존중** — 파일명 그대로, `.mp3`만 숨김, 파일 앱과 같은 순서(알파벳순, 숫자는 크기순).
@@ -81,13 +95,15 @@ flutter test           # 화면 렌더링 테스트
 | ID | 화면 | 핵심 |
 |---|---|---|
 | 02S | First run | 앱 이름 헤더 + ⓘ. 빈 기기(NO TRACKS) + 비활성 재생 키. 유일한 입구는 Import MP3s (+ 버튼 없음) |
-| 03S | Library | ⓘ + `LIBRARY · N` 헤더 + 오렌지 +. 평평한 리스트(52pt 행), 재생 중 행은 눌린 듯 + 오렌지 LED. 왼쪽으로 조금 밀면 Delete 버튼이 열린 채 멈추고, 버튼을 누르거나 끝까지 밀면 액션 시트로 확인 후 삭제(`flutter_slidable`). VoiceOver는 행 동작의 Delete. 하단 플로팅 미니 플레이어 |
+| 03S | Library | ⓘ + `LIBRARY · N` 헤더 + 오렌지 +. 평평한 리스트(52pt 행), 재생 중 행은 눌린 듯 + 오렌지 LED. 헤더 아래 SONGS / PLAYLISTS 스위치와 Select. 왼쪽으로 조금 밀면 Delete, 오른쪽으로 조금 밀면 Add 버튼이 열린 채 멈추고, 끝까지 밀면 바로 실행(`flutter_slidable`). 삭제는 5초 동안 Undo. VoiceOver는 행 동작의 Delete·Add to Playlist. 선택 중에는 헤더 왼쪽에 Cancel, 패널 맨 위에 고정된 ALL 줄(바탕색과 mono 회색 글자로 곡과 구분), 미니 플레이어 자리가 Delete / Add to playlist(오렌지)로 바뀌고, 고른 행은 밝아지며 체크 홈에 오렌지 키가 들어감. 목록 패널은 곡 수와 관계없이 미니 플레이어 12pt 위까지 채우고 안에서만 스크롤 |
+| — | Playlist | 이름 헤더 + Edit. 왼쪽 밀기는 Remove(파일은 남음). Edit에서 다중 선택, 손잡이로 순서 변경, Rename, Add songs(아직 없는 곡만 골라 추가) |
 | 04S/05S | Now Playing | 아래로 끌어 닫기. LCD(트랙 번호, 제목, 셔플/반복 상태) → 탐색 바 → 이전/재생/다음 캡슐 → 셔플 스위치 + 반복 3단(OFF/ALL/ONE) |
-| 08S | About | LCD SYS INFO, 프라이버시 문구, Privacy Policy(외부 브라우저), Open Source Licenses(`showLicensePage`), Version |
+| 08S | About | LCD SYS INFO, 프라이버시 문구, Theme 토글(AUTO / 해 / 달 아이콘), Privacy Policy(외부 브라우저), Open Source Licenses(`showLicensePage`), Version |
 
 ## 컴포넌트 규칙
 
 - **SoftWell(홈) + SoftKeyFace(볼록 키)** 조합이 기본 단위. 여러 키가 한 홈을 공유하면 `SoftWell` + `SoftKey`, 키 하나에 홈 하나면 `SoftSocketKey`.
+- **글자 버튼은 `SoftTextKey` 하나로** — Select, Cancel, Done 모두 94×48 홈에 안쪽 여백 6, 글꼴은 SONGS / PLAYLISTS와 같은 mono 대문자. All은 버튼이 아니라 패널의 첫 줄(`SelectAllRow`). Edit과 Rename은 아이콘만 있는 `SoftSocketKey`(VoiceOver 이름은 유지). 누를 수 없으면 홈 안에 평평하게 놓임.
 - **터치 영역 44pt 이상** — 작은 ⓘ 키(홈 38 / 키 28)도 `SoftSocketKey`가 44pt 히트 영역을 확보.
 - **상태는 색만으로 표시하지 않음** — 셔플/반복은 위치 + LED + 텍스트.
 - **안쪽 그림자** — Flutter `BoxShadow`엔 inset이 없어서 `InsetShadowPainter`로 그림. 그림자 값 조정은 `SoftShadows`에서만.

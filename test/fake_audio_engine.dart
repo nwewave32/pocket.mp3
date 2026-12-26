@@ -18,6 +18,7 @@ class FakeAudioEngine implements AudioEngine {
   List<String> queue = [];
   int? index;
   int loads = 0;
+  int moves = 0;
   EngineLoop loop = EngineLoop.off;
   bool shuffle = false;
   bool disposed = false;
@@ -101,6 +102,15 @@ class FakeAudioEngine implements AudioEngine {
   Future<void> removeAt(int index) async {
     queue.removeAt(index);
     if (this.index != null && index < this.index!) this.index = this.index! - 1;
+    emit();
+  }
+
+  @override
+  Future<void> move(int from, int to) async {
+    moves++;
+    final current = currentPath;
+    queue.insert(to, queue.removeAt(from));
+    if (current != null) index = queue.indexOf(current);
     emit();
   }
 

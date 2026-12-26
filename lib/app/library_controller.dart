@@ -12,10 +12,30 @@ import '../library/title_order.dart';
 /// sync with the folder on import (F1), on return to the app (F2) and on
 /// delete (F5).
 class LibraryController extends ChangeNotifier {
-  LibraryController(this._library);
+  LibraryController(this._library, {this.onDeleted, this.onDeleteFailed});
 
   final Mp3Library _library;
+
+  /// Called with the paths of files that are now gone for good.
+  final void Function(List<String> paths)? onDeleted;
+
+  /// Called with how many files couldn't be deleted; they are listed again.
+  final void Function(int count)? onDeleteFailed;
+
+  /// Everything in the folder, including tracks hidden by a delete.
+  List<SoftTrack> _all = const [];
   List<SoftTrack> _tracks = const [];
+
+  /// Paths of the last delete, which can still be undone.
+  Set<String> _pending = const {};
+
+  bool get canUndo => _pending.isNotEmpty;
+
+  /// Identifies [_pending], so a late undo or commit can't hit a newer delete.
+  int _batch = 0;
+
+  /// Paths whose files are being removed right now.
+  final _deleting = <String>{};
   int _generation = 0;
   bool _importing = false;
   bool _disposed = false;
@@ -53,7 +73,7 @@ class LibraryController extends ChangeNotifier {
     }
     if (_disposed || generation != _generation) return;
     _loaded = true;
-    _tracks = [
+    _all = [
       for (final f in files)
         SoftTrack(
           id: f.path,
@@ -61,7 +81,7 @@ class LibraryController extends ChangeNotifier {
           duration: _library.cachedLength(f.path),
         ),
     ]..sort((a, b) => compareTitles(a.title, b.title));
-    notifyListeners();
+    _show();
     unawaited(_measure(generation));
   }
 
@@ -73,7 +93,7 @@ class LibraryController extends ChangeNotifier {
   /// A newer [refresh] takes over, keeping what was read so far.
   Future<void> _measure(int generation) async {
     bool current() => !_disposed && generation == _generation;
-    final tracks = _tracks;
+    final tracks = _all;
     var changed = 0;
     try {
       for (final t in tracks) {
@@ -91,9 +111,19 @@ class LibraryController extends ChangeNotifier {
   }
 
   void _applyLengths() {
-    _tracks = [
-      for (final t in _tracks)
+    _all = [
+      for (final t in _all)
         SoftTrack(id: t.id, title: t.title, duration: _library.cachedLength(t.id)),
+    ];
+    _show();
+  }
+
+  /// Lists everything but the deleted tracks.
+  void _show() {
+    if (_disposed) return;
+    _tracks = [
+      for (final t in _all)
+        if (!_pending.contains(t.id) && !_deleting.contains(t.id)) t,
     ];
     notifyListeners();
   }
@@ -107,6 +137,8 @@ class LibraryController extends ChangeNotifier {
     if (_importing) return null;
     _importing = true;
     try {
+      // First, so a new file can take a deleted one's name.
+      await commitDelete();
       final result = await _library.importFromPicker();
       if (result != null) await refresh();
       return result;
@@ -115,9 +147,59 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  /// Deletes [track]'s file. Throws [FileSystemException] if it can't.
-  Future<void> delete(SoftTrack track) async {
-    await _library.delete(track.id);
+  /// F5: takes [tracks] off the list at once. Their files are only removed by
+  /// [commitDelete], so [undoDelete] can bring them back; if the app is killed
+  /// before that, the files are still there. An earlier delete is committed.
+  ///
+  /// Returns the batch to pass to those two.
+  int hide(Iterable<SoftTrack> tracks) {
+    unawaited(commitDelete());
+    _pending = {for (final t in tracks) t.id};
+    _batch++;
+    _show();
+    return _batch;
+  }
+
+  /// Lists the tracks of [batch] again. Does nothing once it's committed.
+  void undoDelete(int batch) {
+    if (batch != _batch || _pending.isEmpty) return;
+    _pending = const {};
+    _show();
+  }
+
+  /// Removes the hidden tracks' files: those of [batch], or of whichever
+  /// delete is waiting.
+  Future<void> commitDelete([int? batch]) async {
+    if (_pending.isEmpty || (batch != null && batch != _batch)) return;
+    final paths = _pending;
+    _pending = const {};
+    _deleting.addAll(paths);
+    final deleted = <String>{};
+    for (final path in paths) {
+      try {
+        await _library.delete(path);
+        deleted.add(path);
+      } catch (e, stack) {
+        // A FileSystemException is expected; anything else is a bug. Either
+        // way the other files still go.
+        if (e is! FileSystemException) {
+          FlutterError.reportError(
+              FlutterErrorDetails(exception: e, stack: stack, library: 'library'));
+        }
+      }
+    }
+    _all = [
+      for (final t in _all)
+        if (!deleted.contains(t.id)) t,
+    ];
+    _deleting.removeAll(paths);
+    if (_disposed) return;
+    if (deleted.isNotEmpty) onDeleted?.call(deleted.toList());
+    if (deleted.length < paths.length) {
+      _show();
+      onDeleteFailed?.call(paths.length - deleted.length);
+    }
+    // A read that started before the files were gone must not list them again.
     await refresh();
   }
 

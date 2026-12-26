@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:pocket_mp3/design/screens/library_screen.dart';
@@ -230,6 +232,47 @@ void main() {
     });
   });
 
+  group('a playlist', () {
+    test('plays in its own order', () async {
+      expect(await player.playFrom(_tracks(['C', 'A']), 0), isTrue);
+      player.next();
+      await pumpEventQueue();
+      expect(player.current!.title, 'A');
+      expect(player.tracks, hasLength(2));
+    });
+
+    Future<void> reorder(List<String> from, List<String> to, {int? moves}) async {
+      engine.moves = 0;
+      final loads = engine.loads;
+      await player.playFrom(_tracks(from), 1);
+      final playing = player.current!.title;
+      player.setTracks(_tracks(to));
+      await pumpEventQueue();
+      expect(engine.queue, [for (final t in to) '/docs/$t.mp3']);
+      expect(engine.loads, loads + 1, reason: 'reloaded');
+      expect(player.current!.title, playing);
+      expect(player.playing, isTrue);
+      if (moves != null) expect(engine.moves, moves);
+    }
+
+    test('reordered while playing: the current track plays on, one move per drag', () async {
+      await reorder(['A', 'B', 'C', 'D', 'E'], ['B', 'C', 'D', 'E', 'A'], moves: 1);
+      await reorder(['A', 'B', 'C', 'D', 'E'], ['E', 'A', 'B', 'C', 'D'], moves: 1);
+      await reorder(['A', 'B', 'C', 'D', 'E'], ['A', 'C', 'D', 'B', 'E'], moves: 1);
+    });
+
+    test('any mix of moved, added and removed tracks ends up in order', () async {
+      final random = Random(1);
+      for (var i = 0; i < 300; i++) {
+        final names = [for (var n = 0; n < 9; n++) 'T$n'];
+        final from = ([...names]..shuffle(random)).take(2 + random.nextInt(7)).toList();
+        final to = ([...names]..shuffle(random)).take(1 + random.nextInt(8)).toList();
+        if (!to.contains(from[1])) to.add(from[1]);
+        await reorder(from, to);
+      }
+    });
+  });
+
   test('F11: with repeat off, the end of the last track stops on it', () async {
     player.setRepeat(SoftRepeat.off);
     await playAt(2);
@@ -259,5 +302,25 @@ void main() {
     PlaybackController(e).dispose();
     await pumpEventQueue();
     expect(e.disposed, isTrue);
+  });
+
+  test('switching to a song of another list never leaves a moment without a current one', () async {
+    final engine = FakeAudioEngine();
+    final player = PlaybackController(engine);
+    addTearDown(player.dispose);
+    await player.playFrom(const [SoftTrack(id: '/docs/A.mp3', title: 'A')], 0);
+    await pumpEventQueue();
+    final seen = <String?>{};
+    player.addListener(() => seen.add(player.current?.title));
+
+    final started = player.playFrom(const [SoftTrack(id: '/docs/B.mp3', title: 'B')], 0);
+    expect(player.current?.title, 'B');
+    expect(player.position, Duration.zero);
+    engine.emit();
+    await started;
+    await pumpEventQueue();
+
+    expect(seen, {'B'});
+    expect(player.playing, isTrue);
   });
 }

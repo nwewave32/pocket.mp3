@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../tokens.dart';
+import '../typography.dart';
 import 'soft_surface.dart';
 
 enum SoftKeyTone {
@@ -227,6 +228,110 @@ class SoftSocketKey extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A key with a word on it, and maybe an icon, in its own pill socket (e.g.
+/// "Select"). A word alone is set like SONGS / PLAYLISTS. Fills the width it's
+/// given unless [width] is set. Disabled, it lies flat in its socket.
+class SoftTextKey extends StatelessWidget {
+  const SoftTextKey({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.tone = SoftKeyTone.neutral,
+    this.width = defaultWidth,
+    this.height = defaultHeight,
+    this.color,
+  });
+
+  static const double defaultWidth = 94;
+  static const double defaultHeight = 48;
+
+  /// Between the socket's edge and the key.
+  static const double inset = 6;
+
+  final String label;
+  final IconData? icon;
+  final SoftKeyTone tone;
+  final VoidCallback? onPressed;
+
+  /// Null to fill the space.
+  final double? width;
+  final double height;
+
+  /// Label color; follows [tone] by default.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SoftColors.of(context);
+    final enabled = onPressed != null;
+    final fg = !enabled
+        ? c.iconDisabled
+        : color ?? (tone == SoftKeyTone.accent ? c.onAccent : c.text);
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon == null) const SizedBox(width: SoftText.microLabelSpacing),
+            if (icon != null) ...[
+              Icon(icon, size: 20, color: fg),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              icon == null ? label.toUpperCase() : label,
+              maxLines: 1,
+              // Next to an icon, larger text would only shrink the icon.
+              textScaler: icon == null
+                  ? null
+                  : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+              style: icon == null
+                  ? SoftText.microLabel(c).copyWith(fontWeight: FontWeight.w600, color: fg)
+                  : TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ],
+        ),
+      ),
+    );
+    return SizedBox(
+      width: width,
+      height: height,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final keyWidth = constraints.maxWidth - inset * 2;
+          final keyHeight = height - inset * 2;
+          return _Pressable(
+            onPressed: onPressed,
+            semanticLabel: label,
+            builder: (context, pressed) => SoftWell(
+              width: constraints.maxWidth,
+              height: height,
+              child: enabled
+                  ? SoftKeyFace(
+                      width: keyWidth,
+                      height: keyHeight,
+                      tone: tone,
+                      pressed: pressed,
+                      child: content,
+                    )
+                  : SoftSurface(
+                      width: keyWidth,
+                      height: keyHeight,
+                      borderRadius: BorderRadius.circular(keyHeight / 2),
+                      color: c.faceDisabled,
+                      alignment: Alignment.center,
+                      child: content,
+                    ),
+            ),
+          );
+        },
       ),
     );
   }

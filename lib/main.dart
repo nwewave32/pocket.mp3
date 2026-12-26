@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
+import 'app/theme_setting.dart';
 import 'design/design_preview.dart';
 import 'design/licenses.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
-  runApp(const DesignPreviewApp());
+  // Before the first frame, so a chosen theme doesn't flash the other one.
+  final theme = ThemeSetting();
+  await theme.load();
+  runApp(DesignPreviewApp(theme: theme));
 }

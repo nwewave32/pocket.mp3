@@ -24,6 +24,7 @@ class SoftColors extends ThemeExtension<SoftColors> {
     required this.faceBottom,
     required this.facePressedTop,
     required this.facePressedBottom,
+    required this.faceDisabled,
     required this.grip,
     required this.grabber,
     required this.lcd,
@@ -37,8 +38,11 @@ class SoftColors extends ThemeExtension<SoftColors> {
     required this.onAccent,
     required this.accentText,
     required this.rowPlaying,
+    required this.rowSelected,
     required this.dangerTop,
     required this.dangerBottom,
+    required this.dangerText,
+    required this.message,
     required this.ledOff,
   });
 
@@ -67,6 +71,9 @@ class SoftColors extends ThemeExtension<SoftColors> {
   final Color faceBottom;
   final Color facePressedTop;
   final Color facePressedBottom;
+
+  /// Flat face of a word key that can't be pressed.
+  final Color faceDisabled;
   final Color grip;
   final Color grabber;
 
@@ -90,8 +97,18 @@ class SoftColors extends ThemeExtension<SoftColors> {
   /// Orange used as text (playing row).
   final Color accentText;
   final Color rowPlaying;
+
+  /// A ticked row while selecting.
+  final Color rowSelected;
   final Color dangerTop;
   final Color dangerBottom;
+
+  /// Red used as text, on a key face.
+  final Color dangerText;
+
+  /// Ground of a message (snack bar): dark gray in both modes, so its text
+  /// and Undo use the dark colors.
+  final Color message;
   final Color ledOff;
 
   bool get isDark => brightness == Brightness.dark;
@@ -115,6 +132,7 @@ class SoftColors extends ThemeExtension<SoftColors> {
     faceBottom: Color(0xFFE3E4E7),
     facePressedTop: Color(0xFFDFE0E3),
     facePressedBottom: Color(0xFFECEDEF),
+    faceDisabled: Color(0xFFE9EAEC),
     grip: Color(0xFFB9BDC2),
     grabber: Color(0xFFC4C7CB),
     lcd: Color(0xFFD5DDC8),
@@ -128,8 +146,11 @@ class SoftColors extends ThemeExtension<SoftColors> {
     onAccent: Color(0xFF16181A),
     accentText: Color(0xFF9A3412),
     rowPlaying: Color(0xFFDFE0E3),
+    rowSelected: Color(0xFFFBFBFC),
     dangerTop: Color(0xFFE5483B),
     dangerBottom: Color(0xFFC9281C),
+    dangerText: Color(0xFFB4231A),
+    message: Color(0xFF2C2F33),
     ledOff: Color(0x3314181C),
   );
 
@@ -149,6 +170,7 @@ class SoftColors extends ThemeExtension<SoftColors> {
     faceBottom: Color(0xFF2F3236),
     facePressedTop: Color(0xFF2A2C30),
     facePressedBottom: Color(0xFF34373B),
+    faceDisabled: Color(0xFF222427),
     grip: Color(0xFF5A5E63),
     grabber: Color(0xFF3A3D41),
     lcd: Color(0xFF0B0C0A),
@@ -162,8 +184,11 @@ class SoftColors extends ThemeExtension<SoftColors> {
     onAccent: Color(0xFF16181A),
     accentText: Color(0xFFFF8A3D),
     rowPlaying: Color(0xFF141517),
+    rowSelected: Color(0xFF282B2F),
     dangerTop: Color(0xFFE5483B),
     dangerBottom: Color(0xFFC9281C),
+    dangerText: Color(0xFFFFA69E),
+    message: Color(0xFF3A3D41),
     ledOff: Color(0x33FFFFFF),
   );
 
@@ -184,6 +209,7 @@ class SoftColors extends ThemeExtension<SoftColors> {
     Color? faceBottom,
     Color? facePressedTop,
     Color? facePressedBottom,
+    Color? faceDisabled,
     Color? grip,
     Color? grabber,
     Color? lcd,
@@ -197,8 +223,11 @@ class SoftColors extends ThemeExtension<SoftColors> {
     Color? onAccent,
     Color? accentText,
     Color? rowPlaying,
+    Color? rowSelected,
     Color? dangerTop,
     Color? dangerBottom,
+    Color? dangerText,
+    Color? message,
     Color? ledOff,
   }) {
     return SoftColors(
@@ -217,6 +246,7 @@ class SoftColors extends ThemeExtension<SoftColors> {
       faceBottom: faceBottom ?? this.faceBottom,
       facePressedTop: facePressedTop ?? this.facePressedTop,
       facePressedBottom: facePressedBottom ?? this.facePressedBottom,
+      faceDisabled: faceDisabled ?? this.faceDisabled,
       grip: grip ?? this.grip,
       grabber: grabber ?? this.grabber,
       lcd: lcd ?? this.lcd,
@@ -230,8 +260,11 @@ class SoftColors extends ThemeExtension<SoftColors> {
       onAccent: onAccent ?? this.onAccent,
       accentText: accentText ?? this.accentText,
       rowPlaying: rowPlaying ?? this.rowPlaying,
+      rowSelected: rowSelected ?? this.rowSelected,
       dangerTop: dangerTop ?? this.dangerTop,
       dangerBottom: dangerBottom ?? this.dangerBottom,
+      dangerText: dangerText ?? this.dangerText,
+      message: message ?? this.message,
       ledOff: ledOff ?? this.ledOff,
     );
   }
@@ -256,6 +289,7 @@ class SoftColors extends ThemeExtension<SoftColors> {
       faceBottom: l(faceBottom, other.faceBottom),
       facePressedTop: l(facePressedTop, other.facePressedTop),
       facePressedBottom: l(facePressedBottom, other.facePressedBottom),
+      faceDisabled: l(faceDisabled, other.faceDisabled),
       grip: l(grip, other.grip),
       grabber: l(grabber, other.grabber),
       lcd: l(lcd, other.lcd),
@@ -269,8 +303,11 @@ class SoftColors extends ThemeExtension<SoftColors> {
       onAccent: l(onAccent, other.onAccent),
       accentText: l(accentText, other.accentText),
       rowPlaying: l(rowPlaying, other.rowPlaying),
+      rowSelected: l(rowSelected, other.rowSelected),
       dangerTop: l(dangerTop, other.dangerTop),
       dangerBottom: l(dangerBottom, other.dangerBottom),
+      dangerText: l(dangerText, other.dangerText),
+      message: l(message, other.message),
       ledOff: l(ledOff, other.ledOff),
     );
   }

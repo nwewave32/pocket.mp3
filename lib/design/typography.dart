@@ -33,8 +33,6 @@ abstract final class SoftText {
       fontSize: 17, height: 22 / 17, fontWeight: FontWeight.w600, color: c.onAccent);
   static TextStyle callout(SoftColors c) =>
       TextStyle(fontSize: 15, height: 1.45, color: c.textSecondary);
-  static TextStyle calloutStrong(SoftColors c) =>
-      TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w600, color: c.text);
   static TextStyle footnote(SoftColors c) =>
       TextStyle(fontSize: 13, height: 1.45, color: c.textSecondary);
 
@@ -52,10 +50,12 @@ abstract final class SoftText {
       fontWeight: FontWeight.w500,
       letterSpacing: 13 * 0.14,
       color: c.textSecondary);
+  /// Also follows the last letter, so centered text needs it on the left too.
+  static const double microLabelSpacing = 11 * 0.1;
   static TextStyle microLabel(SoftColors c) => TextStyle(
       fontFamily: SoftFonts.mono,
       fontSize: 11,
-      letterSpacing: 11 * 0.1,
+      letterSpacing: microLabelSpacing,
       color: c.textSecondary);
   static TextStyle duration(SoftColors c) => TextStyle(
       fontFamily: SoftFonts.mono,

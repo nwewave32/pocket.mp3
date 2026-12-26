@@ -288,9 +288,7 @@ void main() {
     await start(tester, ['Lecture 01.mp3']);
 
     await swipeAllTheWay(tester, 'Lecture 01');
-    await tester.tap(find.text('Delete').last);
-    await settleIo(tester);
-    await tester.pumpAndSettle();
+    await undoTimeOver(tester);
 
     expect(find.text('Import MP3s'), findsOneWidget);
     expect(find.textContaining('On My iPhone'), findsOneWidget);
@@ -305,7 +303,7 @@ void main() {
     expect(ys, orderedEquals([...ys]..sort()));
   });
 
-  testWidgets('a read that started before a delete cannot bring the track back', (tester) async {
+  testWidgets('a read cannot bring a deleted track back', (tester) async {
     phone(tester);
     final library = _ControlledLibrary();
     await tester.pumpWidget(DesignPreviewApp(library: library, engine: FakeAudioEngine()));
@@ -316,13 +314,21 @@ void main() {
     leaveAndReturn(tester);
     // …while the user deletes Lecture 01.
     await swipeAllTheWay(tester, 'Lecture 01');
-    await tester.tap(find.text('Delete').last);
-    await tester.pump();
-    expect(library.calls, hasLength(3));
-
-    library.calls[2].complete(_files(['Lecture 02.mp3']));
-    await tester.pump();
+    expect(find.text('LIBRARY · 1'), findsOneWidget);
     library.calls[1].complete(_files(['Lecture 01.mp3', 'Lecture 02.mp3']));
+    await tester.pumpAndSettle();
+    expect(find.text('LIBRARY · 1'), findsOneWidget, reason: 'hidden, though still in the folder');
+
+    // Another such read finishes after the file is gone.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(library.calls, hasLength(3));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(library.calls, hasLength(4));
+    library.calls[3].complete(_files(['Lecture 02.mp3']));
+    await tester.pump();
+    library.calls[2].complete(_files(['Lecture 01.mp3', 'Lecture 02.mp3']));
     await tester.pumpAndSettle();
 
     expect(find.text('LIBRARY · 1'), findsOneWidget);

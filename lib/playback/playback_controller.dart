@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -7,10 +8,10 @@ import '../design/widgets/player_controls.dart';
 import 'audio_engine.dart';
 import 'playback_settings.dart';
 
-/// Playback of the library (F6, F7), backed by an [AudioEngine].
+/// Playback of the library or a playlist (F6, F7), backed by an [AudioEngine].
 ///
 /// The engine's queue mirrors [tracks] once a track has been started, so
-/// next/previous, repeat and shuffle follow the library order. The current
+/// next/previous, repeat and shuffle follow the list's order. The current
 /// track is tracked by path, so library changes never jump to another song.
 class PlaybackController extends ChangeNotifier {
   /// With [settings], shuffle and repeat are restored and saved (F12).
@@ -45,6 +46,10 @@ class PlaybackController extends ChangeNotifier {
   /// Paths in the engine's queue; empty while nothing has been started.
   List<String> _queue = const [];
 
+  /// The track being loaded in place of another one. It counts as the current
+  /// one right away, so there is never a moment without any.
+  String? _starting;
+
   /// Engine calls run one at a time, so a queue edit never interleaves with a load.
   Future<void> _ops = Future.value();
   bool _disposed = false;
@@ -58,8 +63,8 @@ class PlaybackController extends ChangeNotifier {
   Stream<SoftTrack> get failures => _failures.stream;
 
   int? get currentIndex {
-    if (_queue.isEmpty) return null;
-    final path = _engine.currentPath;
+    if (_queue.isEmpty && _starting == null) return null;
+    final path = _starting ?? _engine.currentPath;
     final i = _tracks.indexWhere((t) => t.id == path);
     return i < 0 ? null : i;
   }
@@ -70,10 +75,12 @@ class PlaybackController extends ChangeNotifier {
   }
 
   bool get playing => currentIndex != null && _engine.playing;
-  Duration get position => currentIndex == null ? Duration.zero : _engine.position;
+  Duration get position =>
+      currentIndex == null || _starting != null ? Duration.zero : _engine.position;
 
   /// Length of the current track; zero until it has loaded.
-  Duration get duration => (currentIndex == null ? null : _engine.duration) ?? Duration.zero;
+  Duration get duration =>
+      (currentIndex == null || _starting != null ? null : _engine.duration) ?? Duration.zero;
 
   /// Replaces the list. The current track keeps playing if it's still there;
   /// if its file is gone (F5, or removed in the Files app), playback stops.
@@ -86,9 +93,14 @@ class PlaybackController extends ChangeNotifier {
 
   /// F6: plays track [index], then the rest of the list in order. Returns
   /// false (and reports it on [failures]) if the file can't be loaded.
-  Future<bool> playAt(int index) {
-    final track = _tracks[index];
-    final paths = [for (final t in _tracks) t.id];
+  Future<bool> playAt(int index) => _start(_tracks, index);
+
+  Future<bool> _start(List<SoftTrack> tracks, int index) {
+    final track = tracks[index];
+    final paths = [for (final t in tracks) t.id];
+    if (current != null) _starting = track.id;
+    _tracks = tracks;
+    _notify();
     return _serial(() async {
       _queue = paths;
       _requested = track.id;
@@ -96,17 +108,28 @@ class PlaybackController extends ChangeNotifier {
       try {
         await _engine.load(paths, index: index);
       } on Exception {
+        _started(track);
         _queue = const [];
         _requested = null;
         _report(track);
         _notify();
         return false;
       }
+      _started(track);
       _engine.play();
       _notify();
       return true;
     });
   }
+
+  /// Unless another track has been tapped since.
+  void _started(SoftTrack track) {
+    if (_starting == track.id) _starting = null;
+  }
+
+  /// Plays track [index] of [tracks], which becomes the list: the library
+  /// or a playlist.
+  Future<bool> playFrom(List<SoftTrack> tracks, int index) => _start(tracks, index);
 
   void togglePlay() => _engine.playing ? pause() : play();
 
@@ -228,8 +251,8 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// Edits the engine's queue in place, so the current track plays on
-  /// without a gap. Both lists are in the same order (by title), so removing
-  /// what's gone and inserting what's new gives exactly [tracks].
+  /// without a gap: removes what's gone, then moves or inserts track by track
+  /// until it is exactly [tracks].
   Future<void> _syncQueue() async {
     if (_queue.isEmpty) return;
     final want = [for (final t in _tracks) t.id];
@@ -247,10 +270,23 @@ class PlaybackController extends ChangeNotifier {
         await _engine.removeAt(i);
       }
     }
+    final queued = queue.toSet();
+    final position = {for (final (i, path) in want.indexed) path: i};
     for (var i = 0; i < want.length; i++) {
-      if (i >= queue.length || queue[i] != want[i]) {
+      if (i < queue.length && queue[i] == want[i]) continue;
+      final from = queued.contains(want[i]) ? queue.indexOf(want[i], i) : -1;
+      if (from < 0) {
         queue.insert(i, want[i]);
         await _engine.insert(i, want[i]);
+      } else if (from == i + 1) {
+        // The track here was dragged down: move just that one, instead of
+        // moving everything it passed.
+        final to = math.min(position[queue[i]]!, queue.length - 1);
+        queue.insert(to, queue.removeAt(i));
+        await _engine.move(i, to);
+      } else {
+        queue.insert(i, queue.removeAt(from));
+        await _engine.move(from, i);
       }
     }
     _queue = queue;

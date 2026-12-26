@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_mp3/design/licenses.dart';
 import 'package:pocket_mp3/design/screens/library_screen.dart';
 import 'package:pocket_mp3/design/theme.dart';
+import 'package:pocket_mp3/design/widgets/player_controls.dart';
+import 'package:pocket_mp3/design/widgets/soft_surface.dart';
 
 import 'test_helpers.dart';
 
@@ -19,15 +21,24 @@ void main() {
       theme: buildSoftTheme(Brightness.light),
       home: LibraryScreen(
         tracks: const [SoftTrack(id: '/a', title: 'Album'), SoftTrack(id: '/b', title: '강의 01')],
-        currentIndex: 0,
-        playing: true,
-        progress: 0,
+        now: NowBar(
+          trackId: '/a',
+          title: 'x',
+          duration: null,
+          progress: 0,
+          playing: true,
+          onOpen: () {},
+          onPlayPause: () {},
+        ),
         onTrackTap: (_) {},
-        onDelete: (_) async {},
+        onDelete: (_) {},
+        onDeleteSelected: (_) async => false,
+        onAdd: (_) async => false,
+        onNewPlaylist: () {},
+        onOpenPlaylist: (_) {},
+        onDeletePlaylist: (_) async {},
         onImport: () {},
         onAbout: () {},
-        onOpenPlayer: () {},
-        onPlayPause: () {},
       ),
     ));
 
@@ -41,6 +52,41 @@ void main() {
     expect(style('강의 01').fontWeight, isNot(FontWeight.w600));
     // The duration column stays mono.
     expect(tester.widget<Text>(find.text('--:--').first).style!.fontFamily, 'JetBrainsMono');
+  });
+
+  testWidgets('the mini player keeps its title and progress bar on the LCD at any text size',
+      (tester) async {
+    // The real fonts: the test font is lower, so it would fit when they don't.
+    await tester.runAsync(() async {
+      for (final (family, file) in [
+        ('DotGothic16', 'DotGothic16-Regular.ttf'),
+        ('Galmuri11', 'Galmuri11.ttf'),
+      ]) {
+        final bytes = File('assets/fonts/$file').readAsBytesSync();
+        await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      }
+    });
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final title in ['NIGHT DRIVE', '강의 01']) {
+      for (final scale in [1.0, 1.35, 1.94, 2.35, 3.12]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpWidget(MaterialApp(
+          theme: buildSoftTheme(Brightness.light),
+          home: Center(
+            child: SizedBox(
+              width: 351,
+              child: SoftMiniPlayer(title: title, progress: 0.3, playing: true),
+            ),
+          ),
+        ));
+        expect(tester.takeException(), isNull, reason: '$title ×$scale');
+        final lcd = tester.getRect(find.byType(LcdPanel));
+        for (final f in [find.text(title), find.byType(LinearProgressIndicator)]) {
+          final r = tester.getRect(f);
+          expect(r.top >= lcd.top && r.bottom <= lcd.bottom, isTrue, reason: '$title ×$scale $r in $lcd');
+        }
+      }
+    }
   });
 
   test('every font file in pubspec.yaml is in the repo', () {

@@ -39,6 +39,9 @@ abstract class AudioEngine {
   Future<void> insert(int index, String path);
   Future<void> removeAt(int index);
 
+  /// Moves a queue item so it ends up at [to]. The current one plays on.
+  Future<void> move(int from, int to);
+
   /// Starts playing; returns once the request is sent, not when playback ends.
   void play();
   Future<void> pause();
@@ -147,6 +150,9 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Future<void> removeAt(int index) => _player.removeAudioSourceAt(index);
+
+  @override
+  Future<void> move(int from, int to) => _player.moveAudioSource(from, to);
 
   @override
   void play() => unawaited(_player.play().catchError((Object e, StackTrace stack) {

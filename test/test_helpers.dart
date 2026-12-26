@@ -74,3 +74,12 @@ List<int> xingMp3(int frames) {
   ]);
   return [...first, ...mpegFrames(1)];
 }
+
+/// Waits until a delete can't be undone any more and its files are gone.
+Future<void> undoTimeOver(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  await settleIo(tester);
+  await tester.pumpAndSettle();
+}
